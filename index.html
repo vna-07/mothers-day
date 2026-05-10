@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Happy Mother's Day, Mma | A Tribute</title>
+    <title>Happy Mother's Day, Mma | A Tribute From Thato and Ayo</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Josefin+Sans:wght@100;300;400&display=swap');
@@ -1032,10 +1032,12 @@ function showToast(text) {
 const introAudio  = new Audio(WHITNEY.file);
 introAudio.volume = 0.85;
 
+// NOTE: introAudio.play() is now called directly inside startExperience,
+// synchronously in the tap handler — this is what makes it work on mobile.
+// playIntroSong() is kept only so runSequence() doesn't break.
 function playIntroSong() {
-    const p = introAudio.play();
-    showToast(`${WHITNEY.title} — ${WHITNEY.artist}`);
-    if (p && p.catch) p.catch(()=>{});
+    // Audio is already playing — started in startExperience().
+    // Toast is already shown. Nothing to do here.
 }
 
 function fadeOutIntro(ms=2500) {
@@ -1058,11 +1060,10 @@ const messagePhase   = document.getElementById('messagePhase');
 const mainPage       = document.getElementById('mainPage');
 
 async function runSequence() {
-    playIntroSong();
     await phaseCountdown();   // 4 sec
-    await phaseMontage();     // photo/video reel (no repeats)
+    await phaseMontage();     // photo/video reel
     await phaseMessage();     // love note
-    await phaseCollage();     // collage + "Happy Mother's Day Mrs Kokela"
+    await phaseCollage();     // collage + greeting
     goHome();
 }
 
@@ -1081,7 +1082,6 @@ function phaseCountdown() {
             let n = 4;
             numEl.textContent = n;
 
-            // Kick off first arc movement
             setTimeout(()=>{
                 prog.style.transition       = 'stroke-dashoffset 1s linear';
                 prog.style.strokeDashoffset = C*(3/4);
@@ -1158,13 +1158,11 @@ function shuffleArray(arr) {
 }
 
 function buildPool(n) {
-    // Shuffle each pool independently so no item repeats
     const vids = shuffleArray(MEMORY_VIDEOS);
     const imgs = shuffleArray(MEMORY_IMAGES);
     let vi = 0, ii = 0;
     const pool = [];
     for (let i = 0; i < n; i++) {
-        // Alternate more toward images but mix in videos, without repeating
         if (vi < vids.length && (Math.random() > 0.45 || ii >= imgs.length)) {
             pool.push({ type: 'video', src: vids[vi++] });
         } else if (ii < imgs.length) {
@@ -1199,7 +1197,6 @@ function phaseCollage() {
         const overlay        = document.getElementById('collageOverlay');
         const greeting       = document.getElementById('collageGreeting');
 
-        // Build a unique mixed pool of 12 items (images + videos, no repeats)
         const vids = shuffleArray(MEMORY_VIDEOS);
         const imgs = shuffleArray(MEMORY_IMAGES);
         const allItems = [];
@@ -1214,7 +1211,6 @@ function phaseCollage() {
             } else break;
         }
 
-        // Build collage grid cells — first cell is hero (spans 2 cols x 2 rows)
         grid.innerHTML = '';
         allItems.forEach((item, idx) => {
             const cell = document.createElement('div');
@@ -1232,22 +1228,18 @@ function phaseCollage() {
             grid.appendChild(cell);
         });
 
-        // Activate collage phase
         collagePhaseEl.classList.add('active');
 
-        // Stagger reveal of cells
         const cells = grid.querySelectorAll('.collage-cell');
         cells.forEach((c, i) => {
             setTimeout(() => c.classList.add('reveal'), i * 120);
         });
 
-        // After cells are revealed, dim and show greeting
         await sleep(2000);
         overlay.classList.add('dim');
         await sleep(800);
         greeting.classList.add('visible');
 
-        // Hold for 4 seconds, then fade out
         await sleep(4000);
         collagePhaseEl.style.transition = 'opacity 1.5s ease';
         collagePhaseEl.style.opacity = '0';
@@ -1259,12 +1251,10 @@ function phaseCollage() {
     });
 }
 
-
-    function goHome() {
+function goHome() {
     mainPage.classList.add('active');
     startHomeBg();
 }
-
 
 // ═══════════════════════════════════════════════════
 //  MUSIC PLAYER
@@ -1379,7 +1369,6 @@ buildGallery();
 loadTrack(0);
 
 // ─── Audio Unlock Gate ───
-// Browsers block autoplay until user gesture. Show an overlay and wait for tap.
 const unlockOverlay = document.getElementById('audioUnlockOverlay');
 let experienceStarted = false;
 
@@ -1387,15 +1376,25 @@ function startExperience(e) {
     if (experienceStarted) return;
     experienceStarted = true;
     if (e) { e.preventDefault(); e.stopPropagation(); }
+
+    // ✅ MOBILE FIX: play audio synchronously inside the gesture handler.
+    // Mobile browsers (especially Safari) only trust audio.play() calls that
+    // happen directly in the tap/click callstack — not after any await/setTimeout.
+    // Calling it here, before runSequence(), guarantees it's in that trusted frame.
+    introAudio.play().catch(() => {});
+    showToast(`${WHITNEY.title} — ${WHITNEY.artist}`);
+
     unlockOverlay.classList.add('hidden');
     setTimeout(() => { unlockOverlay.style.display = 'none'; }, 950);
+
     runSequence();
 }
 
-// Use pointerdown — fires once for both mouse and touch, no double-fire
+// pointerdown covers both mouse and touch with no double-fire
 unlockOverlay.addEventListener('pointerdown', startExperience);
 // Fallback for older mobile browsers
 unlockOverlay.addEventListener('touchstart', startExperience, { passive: false });
 </script>
 </body>
+</html>
 </html>
